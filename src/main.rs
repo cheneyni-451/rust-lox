@@ -1,4 +1,8 @@
-use std::{env, fs, io, process::exit};
+use std::{
+    env, fs,
+    io::{self, Write},
+    process::exit,
+};
 
 use crate::scanner::Scanner;
 
@@ -28,6 +32,7 @@ impl Lox {
 
         loop {
             print!("> ");
+            io::stdout().flush()?;
             let bytes_read = io::stdin().read_line(&mut line)?;
             if bytes_read == 0 {
                 break Ok(());
@@ -60,11 +65,11 @@ impl Lox {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     let mut lox = Lox::new();
-    if args.len() > 1 {
+    if args.len() > 2 {
         println!("Usage: rlox [script]");
         exit(64);
-    } else if args.len() == 1 {
-        lox.run_file(&args[0])?;
+    } else if args.len() == 2 {
+        lox.run_file(&args[1])?;
     } else {
         lox.run_prompt()?;
     }

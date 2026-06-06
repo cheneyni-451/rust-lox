@@ -1,6 +1,30 @@
-use std::{fmt::Display, ops::Index};
+use std::{collections::HashMap, fmt::Display, sync::LazyLock};
 
-use crate::{Lox, scanner};
+use crate::Lox;
+
+static KEYWORDS: LazyLock<HashMap<String, TokenType>> = LazyLock::new(|| {
+    HashMap::from_iter(
+        [
+            ("and", TokenType::And),
+            ("class", TokenType::Class),
+            ("else", TokenType::Else),
+            ("false", TokenType::False),
+            ("for", TokenType::For),
+            ("fun", TokenType::Fun),
+            ("if", TokenType::If),
+            ("nil", TokenType::Nil),
+            ("or", TokenType::Or),
+            ("print", TokenType::Print),
+            ("return", TokenType::Return),
+            ("super", TokenType::Super),
+            ("this", TokenType::This),
+            ("true", TokenType::True),
+            ("var", TokenType::Var),
+            ("while", TokenType::While),
+        ]
+        .map(|(s, t)| (s.into(), t)),
+    )
+});
 
 pub struct Scanner<'a> {
     source: String,
@@ -51,6 +75,17 @@ impl<'scanner, 'lox: 'scanner> Scanner<'scanner> {
                                 self.line,
                             ));
                         }
+                        TokenType::Identifier => {
+                            // if doesn't match a reserved keyword, must be user-defined keyword
+                            let keyword_type = KEYWORDS.get(text).unwrap_or(&TokenType::Identifier);
+
+                            self.tokens.push(Token::new(
+                                *keyword_type,
+                                text.to_owned(),
+                                None,
+                                self.line,
+                            ));
+                        }
                         _ => {
                             self.tokens.push(Token::new(
                                 token_type,
@@ -71,7 +106,8 @@ impl<'scanner, 'lox: 'scanner> Scanner<'scanner> {
 
         self.tokens
             .push(Token::new(TokenType::Eof, String::new(), None, self.line));
-        vec![]
+
+        self.tokens.to_owned()
     }
 
     fn is_at_end(&self) -> bool {
@@ -140,11 +176,22 @@ impl<'scanner, 'lox: 'scanner> Scanner<'scanner> {
                     TokenScanOp::Error("Unterminated string.".to_string())
                 }
             }
+            'o' if Self::match_next(scanner, 'r') => TokenScanOp::Token(TokenType::Or),
             d if d.is_ascii_digit() => {
                 Self::number(scanner);
                 TokenScanOp::Token(TokenType::Number)
             }
+            c @ '_' | c if c.is_ascii_alphabetic() => {
+                Self::identifier(scanner);
+                TokenScanOp::Token(TokenType::Identifier)
+            }
             _ => TokenScanOp::Error("Unexpected character.".to_string()),
+        }
+    }
+
+    fn identifier(scanner: &mut Scanner) {
+        while Self::peek(scanner).is_ascii_alphanumeric() {
+            Self::advance(scanner);
         }
     }
 
@@ -225,7 +272,7 @@ impl<'scanner, 'lox: 'scanner> Scanner<'scanner> {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Token {
     token_type: TokenType,
     lexeme: String,
@@ -306,7 +353,7 @@ pub enum TokenType {
     Eof,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 enum Literal {
     String(String),
     Number(f64),
